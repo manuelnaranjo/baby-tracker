@@ -20,7 +20,8 @@ class FaceTracker:
 
     def __init__(self, ptz_controller: PTZController, face_detector: FaceDetector,
                  pan_speed: float = 0.3, tilt_speed: float = 0.3, zoom_speed: float = 0.0,
-                 dead_zone: float = 0.15, update_interval: float = 0.5):
+                 dead_zone: float = 0.15, update_interval: float = 0.5,
+                 display_max_width: int = 1280, display_max_height: int = 720):
         """
         Initialize face tracker
 
@@ -32,6 +33,8 @@ class FaceTracker:
             zoom_speed: Zoom movement speed (0.0 to 1.0)
             dead_zone: Center dead zone threshold (0.0 to 1.0)
             update_interval: Minimum time between movements in seconds
+            display_max_width: Maximum width for display window (default: 1280)
+            display_max_height: Maximum height for display window (default: 720)
         """
         self.ptz = ptz_controller
         self.detector = face_detector
@@ -43,6 +46,9 @@ class FaceTracker:
         self.last_update_time = 0
         self.video_capture: Optional[cv2.VideoCapture] = None
         self.running = False
+        self.display_max_width = display_max_width
+        self.display_max_height = display_max_height
+        self.display_scale = 1.0
 
     def start_video_stream(self, rtsp_uri: str) -> bool:
         """
@@ -82,6 +88,44 @@ class FaceTracker:
             self.video_capture = None
             logger.info("Video stream stopped")
 
+    def _calculate_display_scale(self, frame_width: int, frame_height: int) -> float:
+        """
+        Calculate scaling factor to fit frame within display limits
+
+        Args:
+            frame_width: Original frame width
+            frame_height: Original frame height
+
+        Returns:
+            Scale factor (1.0 = no scaling, <1.0 = scale down)
+        """
+        width_scale = self.display_max_width / frame_width
+        height_scale = self.display_max_height / frame_height
+
+        # Use the smaller scale to ensure both dimensions fit
+        scale = min(width_scale, height_scale, 1.0)
+
+        return scale
+
+    def _resize_for_display(self, frame: np.ndarray) -> np.ndarray:
+        """
+        Resize frame for display if needed
+
+        Args:
+            frame: Original frame
+
+        Returns:
+            Resized frame
+        """
+        if self.display_scale >= 1.0:
+            return frame
+
+        height, width = frame.shape[:2]
+        new_width = int(width * self.display_scale)
+        new_height = int(height * self.display_scale)
+
+        return cv2.resize(frame, (new_width, new_height), interpolation=cv2.INTER_AREA)
+
     def track_face(self, enable_display: bool = False) -> bool:
         """
         Main tracking loop - reads frames and adjusts camera to keep face centered
@@ -104,6 +148,12 @@ class FaceTracker:
 
         frame_height, frame_width = frame.shape[:2]
 
+        # Calculate display scale on first frame
+        if enable_display and self.display_scale == 1.0:
+            self.display_scale = self._calculate_display_scale(frame_width, frame_height)
+            if self.display_scale < 1.0:
+                logger.info(f"Display scaling: {self.display_scale:.2f} (resize to fit {self.display_max_width}x{self.display_max_height})")
+
         # Detect faces
         faces = self.detector.detect_faces(frame)
 
@@ -111,7 +161,8 @@ class FaceTracker:
             # No face detected - stop movement
             self.ptz.stop()
             if enable_display:
-                cv2.imshow('Baby Face Tracker', frame)
+                display_frame = self._resize_for_display(frame)
+                cv2.imshow('Baby Face Tracker', display_frame)
             return True
 
         # Get largest face (assumed to be the baby)
@@ -169,7 +220,9 @@ class FaceTracker:
             cv2.line(annotated_frame, (center_x - 20, center_y), (center_x + 20, center_y), (255, 0, 0), 2)
             cv2.line(annotated_frame, (center_x, center_y - 20), (center_x, center_y + 20), (255, 0, 0), 2)
 
-            cv2.imshow('Baby Face Tracker', annotated_frame)
+            # Resize for display if needed
+            display_frame = self._resize_for_display(annotated_frame)
+            cv2.imshow('Baby Face Tracker', display_frame)
 
         return True
 

@@ -100,6 +100,10 @@ tracking:
   dead_zone: 0.15            # Center dead zone (no movement if face is here)
   update_interval: 0.5       # Movement update interval in seconds
 
+display:
+  max_width: 1280            # Maximum display window width
+  max_height: 720            # Maximum display window height
+
 recording:
   manage_storage: true       # Enable storage management
   min_free_space_gb: 10      # Minimum free space to maintain
@@ -131,6 +135,8 @@ If running on a system with display (for testing):
 ```bash
 python3 main.py --display
 ```
+
+The video window will automatically resize to fit your screen (configured via `display.max_width` and `display.max_height` in config.yaml).
 
 Press 'q' to quit when display is enabled.
 

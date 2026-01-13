@@ -21,6 +21,11 @@ tracking:
   # Update interval in seconds
   update_interval: 0.5
 
+display:
+  # Maximum display window size (frames will be scaled to fit)
+  max_width: 1280
+  max_height: 720
+
 recording:
   # Enable/disable recording management
   manage_storage: true

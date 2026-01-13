@@ -99,6 +99,7 @@ class BabyTrackerApp:
 
             # Initialize face tracker
             tracking_config = self.config.get('tracking', {})
+            display_config = self.config.get('display', {})
             self.face_tracker = FaceTracker(
                 ptz_controller=self.ptz_controller,
                 face_detector=self.face_detector,
@@ -106,7 +107,9 @@ class BabyTrackerApp:
                 tilt_speed=tracking_config.get('tilt_speed', 0.3),
                 zoom_speed=tracking_config.get('zoom_speed', 0.0),
                 dead_zone=tracking_config.get('dead_zone', 0.15),
-                update_interval=tracking_config.get('update_interval', 0.5)
+                update_interval=tracking_config.get('update_interval', 0.5),
+                display_max_width=display_config.get('max_width', 1280),
+                display_max_height=display_config.get('max_height', 720)
             )
 
             # Start video stream
