@@ -1,0 +1,14 @@
+[Unit]
+Description=Baby Face Tracker
+After=network.target
+
+[Service]
+Type=simple
+User=yourusername
+WorkingDirectory=/path/to/baby-tracker
+ExecStart=/path/to/baby-tracker/venv/bin/python /path/to/baby-tracker/main.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

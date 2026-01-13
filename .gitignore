@@ -1,0 +1,11 @@
+config.yaml
+__pycache__/
+*.pyc
+*.pyo
+*.log
+venv/
+.venv/
+env/
+*.swp
+*.swo
+.DS_Store

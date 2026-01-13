@@ -1,0 +1,32 @@
+# Copy this file to config.yaml and fill in your camera credentials
+
+camera:
+  ip: "192.168.2.29"
+  port: 8000
+  username: "admin"
+  password: "your_password_here"
+
+tracking:
+  # Sensitivity for movement (0.0 to 1.0)
+  pan_speed: 0.3
+  tilt_speed: 0.3
+  zoom_speed: 0.0
+
+  # Face detection confidence threshold (0.0 to 1.0)
+  detection_confidence: 0.5
+
+  # Dead zone - don't move if face is in center (percentage of frame)
+  dead_zone: 0.15
+
+  # Update interval in seconds
+  update_interval: 0.5
+
+recording:
+  # Enable/disable recording management
+  manage_storage: true
+
+  # Target free space to maintain on SD card (in GB)
+  min_free_space_gb: 10
+
+  # Check interval in minutes
+  check_interval_minutes: 30
