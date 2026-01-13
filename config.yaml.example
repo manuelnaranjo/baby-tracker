@@ -21,6 +21,10 @@ tracking:
   # Update interval in seconds
   update_interval: 0.5
 
+  # Auto-scan when no face detected
+  auto_scan_enabled: true
+  auto_scan_speed: 0.2  # Slow pan speed for scanning (0.0 to 1.0)
+
 display:
   # Maximum display window size (frames will be scaled to fit)
   max_width: 1280

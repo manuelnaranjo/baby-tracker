@@ -109,7 +109,9 @@ class BabyTrackerApp:
                 dead_zone=tracking_config.get('dead_zone', 0.15),
                 update_interval=tracking_config.get('update_interval', 0.5),
                 display_max_width=display_config.get('max_width', 1280),
-                display_max_height=display_config.get('max_height', 720)
+                display_max_height=display_config.get('max_height', 720),
+                auto_scan_enabled=tracking_config.get('auto_scan_enabled', True),
+                auto_scan_speed=tracking_config.get('auto_scan_speed', 0.2)
             )
 
             # Start video stream
@@ -177,7 +179,7 @@ class BabyTrackerApp:
 
         try:
             # Move to home position before starting
-            self.ptz_controller.go_to_home_position()
+            self.face_tracker.initialize_home_position()
 
             # Run face tracking
             self.face_tracker.run(enable_display=enable_display)

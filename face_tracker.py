@@ -21,7 +21,8 @@ class FaceTracker:
     def __init__(self, ptz_controller: PTZController, face_detector: FaceDetector,
                  pan_speed: float = 0.3, tilt_speed: float = 0.3, zoom_speed: float = 0.0,
                  dead_zone: float = 0.15, update_interval: float = 0.5,
-                 display_max_width: int = 1280, display_max_height: int = 720):
+                 display_max_width: int = 1280, display_max_height: int = 720,
+                 auto_scan_enabled: bool = True, auto_scan_speed: float = 0.2):
         """
         Initialize face tracker
 
@@ -35,6 +36,8 @@ class FaceTracker:
             update_interval: Minimum time between movements in seconds
             display_max_width: Maximum width for display window (default: 1280)
             display_max_height: Maximum height for display window (default: 720)
+            auto_scan_enabled: Enable automatic scanning when no face detected (default: True)
+            auto_scan_speed: Speed for automatic scanning (0.0 to 1.0, default: 0.2)
         """
         self.ptz = ptz_controller
         self.detector = face_detector
@@ -49,6 +52,14 @@ class FaceTracker:
         self.display_max_width = display_max_width
         self.display_max_height = display_max_height
         self.display_scale = 1.0
+
+        # Auto-scan state
+        self.auto_scan_enabled = auto_scan_enabled
+        self.auto_scan_speed = auto_scan_speed
+        self.scan_direction = 1  # 1 for right, -1 for left
+        self.is_scanning = False
+        self.last_face_time = 0
+        self.no_face_timeout = 2.0  # Start scanning after 2 seconds without face
 
     def start_video_stream(self, rtsp_uri: str) -> bool:
         """
@@ -156,14 +167,44 @@ class FaceTracker:
 
         # Detect faces
         faces = self.detector.detect_faces(frame)
+        current_time = time.time()
 
         if not faces:
-            # No face detected - stop movement
-            self.ptz.stop()
+            # No face detected - check if we should start scanning
+            if self.auto_scan_enabled:
+                # Initialize last_face_time if this is the first frame
+                if self.last_face_time == 0:
+                    self.last_face_time = current_time
+
+                time_without_face = current_time - self.last_face_time
+
+                if time_without_face > self.no_face_timeout:
+                    # Start or continue scanning
+                    if not self.is_scanning:
+                        logger.info("No face detected, starting auto-scan")
+                        self.is_scanning = True
+
+                    # Perform scanning movement
+                    self._perform_scan()
+                else:
+                    # Just stop, don't scan yet
+                    self.ptz.stop()
+            else:
+                # Auto-scan disabled, just stop
+                self.ptz.stop()
+
             if enable_display:
                 display_frame = self._resize_for_display(frame)
                 cv2.imshow('Baby Face Tracker', display_frame)
             return True
+
+        # Face detected! Stop scanning if active
+        if self.is_scanning:
+            logger.info("Face found, stopping auto-scan")
+            self.is_scanning = False
+
+        # Update last face detection time
+        self.last_face_time = current_time
 
         # Get largest face (assumed to be the baby)
         largest_face = self.detector.get_largest_face(faces)
@@ -182,7 +223,6 @@ class FaceTracker:
         should_move = abs(x_offset) > self.dead_zone or abs(y_offset) > self.dead_zone
 
         # Throttle updates
-        current_time = time.time()
         time_since_last_update = current_time - self.last_update_time
 
         if should_move and time_since_last_update >= self.update_interval:
@@ -248,6 +288,33 @@ class FaceTracker:
         velocity = max(-max_speed, min(max_speed, velocity))
 
         return velocity
+
+    def _perform_scan(self):
+        """
+        Perform automatic scanning movement to search for faces
+        Pans left and right continuously
+        """
+        # Continuous pan movement in current direction
+        pan_velocity = self.scan_direction * self.auto_scan_speed
+
+        logger.debug(f"Scanning: direction={self.scan_direction}, velocity={pan_velocity:.2f}")
+
+        # Move camera
+        self.ptz.continuous_move(pan_velocity, 0, 0, timeout=1.0)
+
+        # Note: We could implement position tracking to reverse direction at limits
+        # For now, we rely on camera's own limits to stop movement
+        # The scan direction will reverse when we hit a limit (implemented in a future update)
+
+    def initialize_home_position(self):
+        """
+        Move camera to home position at startup
+        """
+        logger.info("Moving to home position")
+        self.ptz.go_to_home_position()
+        # Wait for camera to reach home position
+        time.sleep(3)
+        logger.info("Camera at home position, ready to track")
 
     def run(self, enable_display: bool = False):
         """

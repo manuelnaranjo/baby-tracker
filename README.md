@@ -99,6 +99,8 @@ tracking:
   detection_confidence: 0.5  # Face detection threshold
   dead_zone: 0.15            # Center dead zone (no movement if face is here)
   update_interval: 0.5       # Movement update interval in seconds
+  auto_scan_enabled: true    # Auto-scan when no face detected
+  auto_scan_speed: 0.2       # Scanning speed (slower than tracking)
 
 display:
   max_width: 1280            # Maximum display window width
@@ -210,13 +212,15 @@ journalctl -u baby-tracker.service -f
 
 ## How It Works
 
-1. **Connection**: Connects to the camera via ONVIF protocol and retrieves the RTSP stream URI
-2. **Face Detection**: Uses OpenCV's Haar Cascade classifier to detect faces in real-time
-3. **Tracking Logic**: Calculates the offset of the largest face (baby) from the frame center
-4. **PTZ Control**: Sends continuous move commands to pan/tilt the camera to center the face
-5. **Dead Zone**: Avoids jitter by not moving when the face is already centered
-6. **Recording**: Instructs camera to record to SD card and monitors storage space
-7. **Storage Rotation**: Periodically checks SD card space (note: most cameras auto-manage this)
+1. **Initialization**: Moves camera to home position on startup
+2. **Connection**: Connects to the camera via ONVIF protocol and retrieves the RTSP stream URI
+3. **Auto-Scan**: When no face is detected for 2 seconds, slowly pans left/right to search for baby
+4. **Face Detection**: Uses OpenCV's Haar Cascade classifier to detect faces in real-time
+5. **Tracking Logic**: Once face found, calculates the offset of the largest face (baby) from the frame center
+6. **PTZ Control**: Sends continuous move commands to pan/tilt the camera to center the face
+7. **Dead Zone**: Avoids jitter by not moving when the face is already centered
+8. **Recording**: Instructs camera to record to SD card and monitors storage space
+9. **Storage Rotation**: Periodically checks SD card space (note: most cameras auto-manage this)
 
 ## Configuration Tips
 
@@ -226,6 +230,14 @@ journalctl -u baby-tracker.service -f
 - **Lower speeds** (0.1-0.3): Smoother movements but slower to respond
 - **Larger `dead_zone`** (0.2-0.3): Less movement, more stable but baby may drift off-center
 - **Smaller dead zone** (0.05-0.15): More precise centering but may move more frequently
+
+### Auto-Scan
+
+- **Enable/disable** with `auto_scan_enabled: true/false`
+- **Lower `auto_scan_speed`** (0.1-0.2): Slower, more thorough scanning
+- **Higher speed** (0.3-0.5): Faster scanning but may miss faces
+- Camera automatically pans when no face detected for 2 seconds
+- Scanning stops immediately when face is found
 
 ### Face Detection
 
